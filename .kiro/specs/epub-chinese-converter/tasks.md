@@ -1,6 +1,6 @@
 # 實作計劃
 
-- [ ] 1. 建立專案結構和基礎設定
+- [x] 1. 建立專案結構和基礎設定
   - 初始化TypeScript專案，設定tsconfig.json、package.json和基本目錄結構
   - 安裝必要的依賴套件：commander、jszip、cheerio、opencc-js、cli-progress、winston、jest
   - 設定ESLint、Prettier和Git hooks確保程式碼品質
