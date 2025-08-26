@@ -41,7 +41,7 @@
     - 建立日誌格式化和輸出配置
     - _需求: 5.4, 6.2, 6.3_
 
-- [ ] 4. 實作EPUB檔案驗證器
+- [x] 4. 實作EPUB檔案驗證器
   - 在src/core/validator.ts中建立EPUBValidator類別
   - 實作EPUB格式驗證：檢查ZIP結構、必要檔案存在性、metadata.xml格式
   - 實作加密內容檢測和檔案大小警告功能

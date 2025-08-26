@@ -154,7 +154,7 @@ export function validateConversionResult(
 
   if (
     !Array.isArray(result.warnings) ||
-    !result.warnings.every(w => typeof w === 'string')
+    !result.warnings.every((w: any) => typeof w === 'string')
   ) {
     return false;
   }
@@ -348,12 +348,23 @@ export function createConversionError(
   line?: number,
   context?: string
 ): ConversionError {
-  return {
+  const error: ConversionError = {
     type,
     message,
-    file,
-    line,
-    context,
     timestamp: new Date(),
   };
+
+  if (file !== undefined) {
+    error.file = file;
+  }
+
+  if (line !== undefined) {
+    error.line = line;
+  }
+
+  if (context !== undefined) {
+    error.context = context;
+  }
+
+  return error;
 }
