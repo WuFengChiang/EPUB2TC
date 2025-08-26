@@ -6,36 +6,36 @@
   - 設定ESLint、Prettier和Git hooks確保程式碼品質
   - _需求: 1.1, 5.1_
 
-- [ ] 2. 實作核心型別定義和介面
-  - [ ] 2.1 建立EPUB相關型別定義
+- [x] 2. 實作核心型別定義和介面
+  - [x] 2.1 建立EPUB相關型別定義
     - 在src/models/epub.ts中定義EPUBContent、EPUBMetadata、ManifestItem等介面
     - 建立型別驗證函數確保資料結構正確性
     - _需求: 3.1, 3.2_
 
-  - [ ] 2.2 建立轉換相關型別定義
+  - [x] 2.2 建立轉換相關型別定義
     - 在src/models/conversion.ts中定義ConversionResult、ConversionStats、ConversionError等介面
     - 建立批次處理相關型別BatchResult、BatchSummary
     - _需求: 2.4, 4.4, 6.4_
 
-  - [ ] 2.3 建立CLI選項型別定義
+  - [x] 2.3 建立CLI選項型別定義
     - 在src/models/cli-options.ts中定義CLIOptions介面
     - 包含input、output、verbose、batch、overwrite等選項
     - _需求: 1.1, 1.2, 1.3, 5.5, 6.5_
 
-- [ ] 3. 實作工具函數和輔助類別
-  - [ ] 3.1 建立檔案操作工具
+- [x] 3. 實作工具函數和輔助類別
+  - [x] 3.1 建立檔案操作工具
     - 在src/utils/file-utils.ts中實作檔案存在檢查、路徑解析、檔案大小檢查等功能
     - 實作相對路徑和絕對路徑處理邏輯
     - 建立單元測試驗證檔案操作功能
     - _需求: 1.1, 1.2, 1.3, 1.5_
 
-  - [ ] 3.2 建立進度顯示工具
+  - [x] 3.2 建立進度顯示工具
     - 在src/utils/progress.ts中使用cli-progress建立進度條顯示功能
     - 支援單檔案和批次處理的進度顯示
     - 建立測試確保進度顯示正確更新
     - _需求: 4.2, 5.2_
 
-  - [ ] 3.3 建立日誌工具
+  - [x] 3.3 建立日誌工具
     - 在src/utils/logger.ts中使用winston設定結構化日誌
     - 支援不同日誌級別和verbose模式
     - 建立日誌格式化和輸出配置
