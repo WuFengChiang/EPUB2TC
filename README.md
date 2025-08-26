@@ -35,6 +35,8 @@ A command-line tool for converting Simplified Chinese EPUB files to Traditional 
 npm install -g epub-chinese-converter
 ```
 
+> 💡 **提示**: 如果您之前安裝過舊版本，建議先解除安裝後重新安裝以確保使用最新修復版本。詳見下方「重新安裝步驟」。
+
 ### 使用 npx (無需安裝)
 
 ```bash
@@ -277,12 +279,29 @@ npm config set prefix '~/.npm-global'
 export PATH=~/.npm-global/bin:$PATH
 ```
 
+#### 版本確認
+
+**確認您使用的是最新修復版本**:
+```bash
+# 檢查版本號
+epub-convert --version
+
+# 應該顯示 1.0.2 或更高版本
+# 如果顯示 1.0.0 或更低版本，請按照上述重新安裝步驟操作
+```
+
+**版本差異說明**:
+- **v1.0.0**: 初始版本，存在二進位檔案損壞問題
+- **v1.0.2**: 修復版本，完全解決封面圖片和媒體檔案損壞問題
+- **v1.0.2+**: 持續改進版本
+
 #### 轉換後檔案問題
 
 **問題**: 轉換後封面圖或其他圖片遺失或損壞
 **解決方案**:
 - ✅ **已完全修復**: v1.0.2版本已修復二進位檔案損壞問題
 - 所有圖片、音訊、影片等檔案都會完整保留，不會被損壞
+- **重要**: 如果仍遇到此問題，請確認您使用的是 v1.0.2 或更高版本
 - 使用驗證腳本檢查: `node scripts/verify-epub.js 原始檔案.epub 轉換檔案.epub`
 - 如果仍有問題，請使用 `--verbose` 選項查看詳細日誌
 
@@ -309,6 +328,42 @@ node scripts/verify-epub.js 原始檔案.epub 轉換後檔案.epub
 - 圖片檔案是否完整保留
 - 封面圖是否正確識別
 - 檔案結構是否完整
+
+#### 重新安裝步驟
+
+如果遇到版本問題或需要重新安裝，請按照以下步驟：
+
+**步驟 1: 完全移除舊版本**
+```bash
+# 解除安裝全域套件
+npm uninstall -g epub-chinese-converter
+
+# 確認命令已移除
+which epub-convert  # 應該顯示找不到命令
+```
+
+**步驟 2: 從源碼重新安裝 (推薦)**
+```bash
+# 進入專案目錄
+cd epub-chinese-converter
+
+# 建置專案
+npm run build
+
+# 打包並安裝
+npm pack
+npm install -g ./epub-chinese-converter-*.tgz
+
+# 驗證安裝
+epub-convert --version
+epub-convert --help
+```
+
+**步驟 3: 測試功能**
+```bash
+# 測試基本功能 (需要有 EPUB 檔案)
+epub-convert your-book.epub --output converted-book.epub --overwrite
+```
 
 #### 替代安裝方法
 
@@ -345,6 +400,9 @@ epub-convert --help
 # 如果已經建置專案
 chmod +x dist/cli/index.js
 ./dist/cli/index.js --help
+
+# 或使用 node 執行
+node dist/cli/index.js your-book.epub -o output.epub
 ```
 
 ## 🐛 問題回報 (Bug Reports)
