@@ -97,24 +97,27 @@ export const DEFAULT_CLI_OPTIONS: Partial<CLIOptions> = {
 /**
  * 驗證CLI選項是否有效
  */
-export function validateCLIOptions(options: any): options is CLIOptions {
+export function validateCLIOptions(options: unknown): options is CLIOptions {
   if (!options || typeof options !== 'object') {
     return false;
   }
 
+  // Type assertion after basic validation
+  const opts = options as Record<string, unknown>;
+
   // 檢查input字段
-  if (!options.input) {
+  if (!opts['input']) {
     return false;
   }
 
-  if (typeof options.input !== 'string' && !Array.isArray(options.input)) {
+  if (typeof opts['input'] !== 'string' && !Array.isArray(opts['input'])) {
     return false;
   }
 
-  if (Array.isArray(options.input)) {
+  if (Array.isArray(opts['input'])) {
     if (
-      options.input.length === 0 ||
-      !options.input.every(item => typeof item === 'string')
+      opts['input'].length === 0 ||
+      !opts['input'].every((item: unknown) => typeof item === 'string')
     ) {
       return false;
     }
@@ -130,40 +133,40 @@ export function validateCLIOptions(options: any): options is CLIOptions {
     'silent',
   ];
   for (const field of booleanFields) {
-    if (options[field] !== undefined && typeof options[field] !== 'boolean') {
+    if (opts[field] !== undefined && typeof opts[field] !== 'boolean') {
       return false;
     }
   }
 
   const stringFields = ['output'];
   for (const field of stringFields) {
-    if (options[field] !== undefined && typeof options[field] !== 'string') {
+    if (opts[field] !== undefined && typeof opts[field] !== 'string') {
       return false;
     }
   }
 
   // 檢查數字字段
-  if (options.maxConcurrency !== undefined) {
+  if (opts['maxConcurrency'] !== undefined) {
     if (
-      typeof options.maxConcurrency !== 'number' ||
-      options.maxConcurrency < 1
+      typeof opts['maxConcurrency'] !== 'number' ||
+      (opts['maxConcurrency'] as number) < 1
     ) {
       return false;
     }
   }
 
   // 檢查輸出格式
-  if (options.outputFormat !== undefined) {
+  if (opts['outputFormat'] !== undefined) {
     const validFormats: OutputFormat[] = ['json', 'text'];
-    if (!validFormats.includes(options.outputFormat)) {
+    if (!validFormats.includes(opts['outputFormat'] as OutputFormat)) {
       return false;
     }
   }
 
   // 檢查日誌級別
-  if (options.logLevel !== undefined) {
+  if (opts['logLevel'] !== undefined) {
     const validLevels: LogLevel[] = ['error', 'warn', 'info', 'debug'];
-    if (!validLevels.includes(options.logLevel)) {
+    if (!validLevels.includes(opts['logLevel'] as LogLevel)) {
       return false;
     }
   }
@@ -218,7 +221,7 @@ export function validateAndProcessCLIOptions(
   if (!outputPath) {
     if (inputPaths.length === 1) {
       // 單檔案處理：自動生成輸出檔案名稱
-      const inputPath = inputPaths[0];
+      const inputPath = inputPaths[0]!;
       const lastDotIndex = inputPath.lastIndexOf('.');
       if (lastDotIndex > 0) {
         outputPath =
