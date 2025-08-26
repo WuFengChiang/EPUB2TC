@@ -9,6 +9,15 @@
 
 A command-line tool for converting Simplified Chinese EPUB files to Traditional Chinese.
 
+## 📝 重要說明 (Important Notes)
+
+- **套件名稱 (Package Name)**: `epub-chinese-converter`
+- **CLI 命令 (CLI Command)**: `epub-convert`
+- **安裝方式**: `npm install -g epub-chinese-converter`
+- **使用方式**: `epub-convert input.epub -o output.epub`
+
+> ⚠️ **注意**: 如果遇到 `epub-convert: command not found` 錯誤，請確保已正確安裝套件並重新載入終端機。
+
 ## ✨ 特色功能 (Features)
 
 - 🔄 **準確轉換**: 使用 OpenCC 進行高品質的簡繁轉換
@@ -31,6 +40,8 @@ npm install -g epub-chinese-converter
 ```bash
 npx epub-chinese-converter input.epub -o output.epub
 ```
+
+注意：使用 npx 時套件名稱是 `epub-chinese-converter`，但安裝後的命令是 `epub-convert`
 
 ### 系統需求 (Requirements)
 
@@ -131,6 +142,11 @@ npm test
 
 # 執行測試並產生覆蓋率報告
 npm run test:coverage
+
+# 測試本地 CLI 安裝
+npm pack
+npm install -g ./epub-chinese-converter-*.tgz
+epub-convert --help
 ```
 
 ### 專案結構
@@ -212,6 +228,125 @@ npm run test:ci
 
 本專案採用 MIT 授權條款 - 詳見 [LICENSE](LICENSE) 檔案。
 
+## 🔧 故障排除 (Troubleshooting)
+
+### 常見問題
+
+#### `epub-convert: command not found`
+
+如果遇到此錯誤，請嘗試以下解決方案：
+
+1. **確認已正確安裝**:
+   ```bash
+   npm install -g epub-chinese-converter
+   ```
+
+2. **檢查全域安裝路徑**:
+   ```bash
+   npm list -g epub-chinese-converter
+   ```
+
+3. **重新載入終端機**:
+   ```bash
+   # 重新載入 shell 配置
+   source ~/.bashrc  # 或 ~/.zshrc
+   ```
+
+4. **檢查 PATH 環境變數**:
+   ```bash
+   echo $PATH
+   npm config get prefix
+   ```
+
+5. **使用完整路徑執行**:
+   ```bash
+   $(npm config get prefix)/bin/epub-convert --help
+   ```
+
+#### 權限問題
+
+如果遇到權限錯誤：
+
+```bash
+# macOS/Linux
+sudo npm install -g epub-chinese-converter
+
+# 或設定 npm 全域目錄
+mkdir ~/.npm-global
+npm config set prefix '~/.npm-global'
+export PATH=~/.npm-global/bin:$PATH
+```
+
+#### 轉換後檔案問題
+
+**問題**: 轉換後封面圖或其他圖片遺失或損壞
+**解決方案**:
+- ✅ **已完全修復**: v1.0.2版本已修復二進位檔案損壞問題
+- 所有圖片、音訊、影片等檔案都會完整保留，不會被損壞
+- 使用驗證腳本檢查: `node scripts/verify-epub.js 原始檔案.epub 轉換檔案.epub`
+- 如果仍有問題，請使用 `--verbose` 選項查看詳細日誌
+
+**問題**: 轉換後的檔案無法開啟
+**解決方案**:
+- 檢查原始檔案是否為有效的 EPUB 格式
+- 確保檔案沒有 DRM 保護
+- 嘗試使用 `--verbose` 選項查看詳細錯誤訊息
+
+#### 檔案完整性檢查
+
+使用內建的驗證腳本來檢查轉換後的檔案完整性:
+
+```bash
+# 驗證單個檔案
+node scripts/verify-epub.js 轉換後的檔案.epub
+
+# 比較原始檔案和轉換後檔案
+node scripts/verify-epub.js 原始檔案.epub 轉換後檔案.epub
+```
+
+驗證腳本會檢查:
+- 必要檔案是否存在
+- 圖片檔案是否完整保留
+- 封面圖是否正確識別
+- 檔案結構是否完整
+
+#### 替代安裝方法
+
+如果全域安裝有問題，可以使用以下方法：
+
+**方法 1: 使用 npx**
+```bash
+# 直接使用 npx 執行
+npx epub-chinese-converter input.epub -o output.epub
+
+# 或本地安裝後使用 npx
+npm install epub-chinese-converter
+npx epub-convert input.epub -o output.epub
+```
+
+**方法 2: 本地開發安裝 (適用於開發者)**
+```bash
+# 如果你是從源碼安裝或開發
+git clone https://github.com/your-org/epub-chinese-converter.git
+cd epub-chinese-converter
+npm install
+npm run build
+
+# 建立本地套件並安裝
+npm pack
+npm install -g ./epub-chinese-converter-*.tgz
+
+# 驗證安裝
+epub-convert --help
+```
+
+**方法 3: 直接執行編譯後的檔案**
+```bash
+# 如果已經建置專案
+chmod +x dist/cli/index.js
+./dist/cli/index.js --help
+```
+
 ## 🐛 問題回報 (Bug Reports)
 
 如果發現問題，請在 [GitHub Issues](https://github.com/your-org/epub-chinese-converter/issues) 回報。
@@ -226,45 +361,3 @@ npm run test:ci
 - [JSZip](https://stuk.github.io/jszip/) - JavaScript ZIP 檔案處理
 - [Cheerio](https://cheerio.js.org/) - 伺服器端 jQuery 實作
 
-## Installation
-
-```bash
-npm install -g epub-chinese-converter
-```
-
-## Usage
-
-```bash
-epub-convert input.epub -o output.epub
-```
-
-## Development
-
-```bash
-# Install dependencies
-npm install
-
-# Run in development mode
-npm run dev
-
-# Build the project
-npm run build
-
-# Run tests
-npm test
-
-# Lint code
-npm run lint
-
-# Format code
-npm run format
-```
-
-## Requirements
-
-- Node.js 18+
-- TypeScript 5+
-
-## License
-
-MIT

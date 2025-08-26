@@ -462,9 +462,9 @@ export class EPUBProcessor {
 
       // 讀取所有檔案內容
       for (const [filePath] of files) {
-        const content = await this.getFileFromZip(zip, filePath);
-        if (content) {
-          files.set(filePath, Buffer.from(content));
+        const fileBuffer = await this.getFileBufferFromZip(zip, filePath);
+        if (fileBuffer) {
+          files.set(filePath, fileBuffer);
         }
       }
 
@@ -490,7 +490,7 @@ export class EPUBProcessor {
   }
 
   /**
-   * 從ZIP檔案中獲取指定檔案的內容
+   * 從ZIP檔案中獲取指定檔案的內容（文字檔案）
    */
   private async getFileFromZip(
     zip: JSZip,
@@ -501,6 +501,55 @@ export class EPUBProcessor {
       return null;
     }
     return await file.async('text');
+  }
+
+  /**
+   * 從ZIP檔案中獲取指定檔案的Buffer（支援二進位檔案）
+   */
+  private async getFileBufferFromZip(
+    zip: JSZip,
+    filePath: string
+  ): Promise<Buffer | null> {
+    const file = zip.file(filePath);
+    if (!file) {
+      return null;
+    }
+
+    // 根據檔案類型決定讀取方式
+    const extension = path.extname(filePath).toLowerCase();
+    const binaryExtensions = [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.gif',
+      '.svg',
+      '.webp',
+      '.bmp',
+      '.tiff',
+      '.mp3',
+      '.mp4',
+      '.avi',
+      '.mov',
+      '.wav',
+      '.ogg',
+      '.pdf',
+      '.zip',
+      '.rar',
+      '.7z',
+      '.ttf',
+      '.otf',
+      '.woff',
+      '.woff2',
+    ];
+
+    if (binaryExtensions.includes(extension)) {
+      // 二進位檔案使用nodebuffer
+      return await file.async('nodebuffer');
+    } else {
+      // 文字檔案使用text然後轉換為Buffer
+      const textContent = await file.async('text');
+      return Buffer.from(textContent, 'utf-8');
+    }
   }
 
   /**
@@ -643,33 +692,38 @@ export class EPUBProcessor {
     // 轉換TOC中的文字內容
     await this.convertTOC(convertedContent.toc, result);
 
+    // 檢查並記錄所有檔案的處理狀態
+    const allFiles = Array.from(epubContent.files.keys());
+    const manifestFiles = epubContent.manifest.map(item => item.href);
+
+    logger.debug(
+      `總檔案數: ${allFiles.length}, Manifest項目數: ${manifestFiles.length}`
+    );
+
+    // 檢查是否有檔案不在manifest中
+    const unmatchedFiles = allFiles.filter(filePath => {
+      return !this.findManifestItem(filePath, epubContent.manifest);
+    });
+
+    if (unmatchedFiles.length > 0) {
+      logger.warn(
+        `發現 ${unmatchedFiles.length} 個檔案不在manifest中:`,
+        unmatchedFiles
+      );
+      result.warnings.push(
+        `發現 ${unmatchedFiles.length} 個檔案不在manifest中，將保持原樣: ${unmatchedFiles.join(', ')}`
+      );
+    }
+
     // 轉換檔案內容
     let processedFiles = 0;
+    let preservedFiles = 0;
+
     for (const [filePath, fileBuffer] of epubContent.files) {
-      // 更靈活的檔案匹配邏輯
-      const manifestItem = epubContent.manifest.find(item => {
-        // 直接匹配
-        if (item.href === filePath) return true;
-
-        // 處理相對路徑 - 移除目錄前綴
-        const normalizedFilePath = filePath.replace(/^[^/]+\//, '');
-        if (item.href === normalizedFilePath) return true;
-
-        // 處理manifest中的相對路徑
-        const normalizedHref = item.href.replace(/^[^/]+\//, '');
-        if (
-          normalizedHref === filePath ||
-          normalizedHref === normalizedFilePath
-        )
-          return true;
-
-        // 檔案名匹配
-        const fileName = filePath.split('/').pop();
-        const hrefFileName = item.href.split('/').pop();
-        if (fileName && hrefFileName && fileName === hrefFileName) return true;
-
-        return false;
-      });
+      const manifestItem = this.findManifestItem(
+        filePath,
+        epubContent.manifest
+      );
 
       if (manifestItem && this.isTextContent(manifestItem.mediaType)) {
         const originalContent = fileBuffer.toString('utf-8');
@@ -741,17 +795,27 @@ export class EPUBProcessor {
           logger.warn(`轉換檔案失敗: ${filePath}`, error);
         }
       } else {
-        // 非文字檔案（圖片、媒體等）直接複製，保持完整性
-        logger.debug(
-          `保持檔案不變: ${filePath} (${manifestItem?.mediaType || 'unknown type'})`
-        );
+        // 非文字檔案（圖片、媒體等）或不在manifest中的檔案直接複製，保持完整性
+        preservedFiles++;
+        const fileType =
+          manifestItem?.mediaType || this.guessMediaType(filePath);
+        logger.debug(`保持檔案不變: ${filePath} (${fileType})`);
+
+        // 特別記錄圖片檔案
+        if (fileType.startsWith('image/')) {
+          logger.debug(
+            `保留圖片檔案: ${filePath} (${(fileBuffer.length / 1024).toFixed(1)}KB)`
+          );
+        }
       }
     }
 
     // 更新OPF檔案中的語言標籤
     await this.updateOPFLanguage(convertedContent, result);
 
-    logger.debug(`EPUB內容轉換完成，處理了 ${processedFiles} 個文字檔案`);
+    logger.info(
+      `EPUB內容轉換完成 - 轉換: ${processedFiles} 個文字檔案, 保留: ${preservedFiles} 個檔案`
+    );
     return convertedContent;
   }
 
@@ -1108,6 +1172,125 @@ export class EPUBProcessor {
   }
 
   /**
+   * 尋找檔案對應的manifest項目，使用更靈活的匹配邏輯
+   */
+  private findManifestItem(
+    filePath: string,
+    manifest: ManifestItem[]
+  ): ManifestItem | undefined {
+    // 1. 直接匹配
+    let manifestItem = manifest.find(item => item.href === filePath);
+    if (manifestItem) return manifestItem;
+
+    // 2. 處理相對路徑 - 移除目錄前綴
+    const normalizedFilePath = filePath.replace(/^[^/]+\//, '');
+    manifestItem = manifest.find(item => item.href === normalizedFilePath);
+    if (manifestItem) return manifestItem;
+
+    // 3. 處理manifest中的相對路徑
+    manifestItem = manifest.find(item => {
+      const normalizedHref = item.href.replace(/^[^/]+\//, '');
+      return (
+        normalizedHref === filePath || normalizedHref === normalizedFilePath
+      );
+    });
+    if (manifestItem) return manifestItem;
+
+    // 4. 檔案名匹配
+    const fileName = filePath.split('/').pop();
+    if (fileName) {
+      manifestItem = manifest.find(item => {
+        const hrefFileName = item.href.split('/').pop();
+        return hrefFileName === fileName;
+      });
+      if (manifestItem) return manifestItem;
+    }
+
+    // 5. 更寬鬆的路徑匹配 - 處理不同的目錄結構
+    manifestItem = manifest.find(item => {
+      const itemPath = item.href.toLowerCase();
+      const searchPath = filePath.toLowerCase();
+
+      // 檢查是否包含相同的檔案名
+      const itemFileName = itemPath.split('/').pop();
+      const searchFileName = searchPath.split('/').pop();
+
+      return itemFileName === searchFileName;
+    });
+
+    return manifestItem;
+  }
+
+  /**
+   * 根據檔案路徑猜測媒體類型
+   */
+  private guessMediaType(filePath: string): string {
+    const extension = path.extname(filePath).toLowerCase();
+
+    const mimeTypes: { [key: string]: string } = {
+      '.html': 'text/html',
+      '.xhtml': 'application/xhtml+xml',
+      '.css': 'text/css',
+      '.js': 'application/javascript',
+      '.xml': 'application/xml',
+      '.txt': 'text/plain',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
+      '.mp3': 'audio/mpeg',
+      '.mp4': 'video/mp4',
+      '.pdf': 'application/pdf',
+      '.epub': 'application/epub+zip',
+      '.opf': 'application/oebps-package+xml',
+      '.ncx': 'application/x-dtbncx+xml',
+    };
+
+    return mimeTypes[extension] || 'application/octet-stream';
+  }
+
+  /**
+   * 判斷是否為封面圖
+   */
+  private isCoverImage(filePath: string, epubContent: EPUBContent): boolean {
+    const fileName = filePath.toLowerCase();
+    const baseName = path.basename(fileName, path.extname(fileName));
+
+    // 常見的封面圖檔案名模式
+    const coverPatterns = [
+      'cover',
+      'cover-image',
+      'coverimage',
+      'front-cover',
+      'frontcover',
+      'book-cover',
+      'bookcover',
+      'title-page',
+      'titlepage',
+    ];
+
+    // 檢查檔案名是否符合封面圖模式
+    if (coverPatterns.some(pattern => baseName.includes(pattern))) {
+      return true;
+    }
+
+    // 檢查manifest中是否有cover屬性
+    const manifestItem = this.findManifestItem(filePath, epubContent.manifest);
+    if (manifestItem?.properties?.includes('cover-image')) {
+      return true;
+    }
+
+    // 檢查是否在metadata中被標記為封面
+    const coverMetaItem = epubContent.manifest.find(
+      item => item.properties?.includes('cover-image') && item.href === filePath
+    );
+
+    return !!coverMetaItem;
+  }
+
+  /**
    * 重建EPUB檔案
    */
   private async rebuildEPUB(
@@ -1141,11 +1324,23 @@ export class EPUBProcessor {
       }
 
       // 步驟4: 添加任何遺漏的檔案
+      const missingFiles: string[] = [];
       for (const [filePath, fileBuffer] of epubContent.files) {
         if (filePath !== 'mimetype' && !fileOrder.includes(filePath)) {
-          zip.file(filePath, fileBuffer);
-          logger.debug(`添加遺漏的檔案: ${filePath}`);
+          const compressionLevel = this.getCompressionLevel(filePath);
+          zip.file(filePath, fileBuffer, {
+            compression: 'DEFLATE',
+            compressionOptions: { level: compressionLevel },
+          });
+          missingFiles.push(filePath);
+          logger.debug(
+            `添加遺漏的檔案: ${filePath} (${this.guessMediaType(filePath)})`
+          );
         }
+      }
+
+      if (missingFiles.length > 0) {
+        logger.info(`添加了 ${missingFiles.length} 個遺漏的檔案到EPUB中`);
       }
 
       // 步驟5: 生成ZIP檔案，確保符合EPUB標準
@@ -1283,7 +1478,7 @@ export class EPUBProcessor {
     fileOrder.push(...cssFiles);
     cssFiles.forEach(file => processedFiles.add(file));
 
-    // 6. 圖片和媒體檔案
+    // 6. 圖片和媒體檔案（優先處理封面圖）
     const mediaFiles = epubContent.manifest
       .filter(
         item =>
@@ -1292,10 +1487,20 @@ export class EPUBProcessor {
           item.mediaType.startsWith('video/')
       )
       .map(item => item.href)
-      .filter(href => !processedFiles.has(href))
-      .sort(); // 按字母順序排序
-    fileOrder.push(...mediaFiles);
-    mediaFiles.forEach(file => processedFiles.add(file));
+      .filter(href => !processedFiles.has(href));
+
+    // 將封面圖排在前面
+    const sortedMediaFiles = mediaFiles.sort((a, b) => {
+      const aIsCover = this.isCoverImage(a, epubContent);
+      const bIsCover = this.isCoverImage(b, epubContent);
+
+      if (aIsCover && !bIsCover) return -1;
+      if (!aIsCover && bIsCover) return 1;
+      return a.localeCompare(b); // 其他按字母順序
+    });
+
+    fileOrder.push(...sortedMediaFiles);
+    sortedMediaFiles.forEach(file => processedFiles.add(file));
 
     // 7. 其他檔案
     const otherFiles = Array.from(epubContent.files.keys())
@@ -1356,7 +1561,27 @@ export class EPUBProcessor {
         throw new Error('重建的檔案缺少container.xml');
       }
 
-      logger.debug(`重建檔案驗證通過: ${filePath}`);
+      // 統計重建後的檔案數量
+      const rebuiltFileCount = Object.keys(zip.files).length;
+      logger.debug(`重建檔案包含 ${rebuiltFileCount} 個檔案`);
+
+      // 檢查圖片檔案
+      const imageFiles = Object.keys(zip.files).filter(fileName => {
+        const extension = path.extname(fileName).toLowerCase();
+        return ['.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp'].includes(
+          extension
+        );
+      });
+
+      if (imageFiles.length > 0) {
+        logger.debug(
+          `重建檔案包含 ${imageFiles.length} 個圖片檔案: ${imageFiles.join(', ')}`
+        );
+      }
+
+      logger.debug(
+        `重建檔案驗證通過: ${filePath} (${(stats.size / 1024 / 1024).toFixed(2)}MB)`
+      );
     } catch (error) {
       logger.error(`重建檔案驗證失敗: ${filePath}`, error);
       throw new Error(

@@ -141,9 +141,19 @@ export class ChineseConverter {
         throw new Error('輸入HTML無效');
       }
 
-      // 使用cheerio解析HTML
+      // 檢查是否為XHTML格式（包含XML聲明或XHTML命名空間）
+      const isXHTML =
+        html.includes('<?xml') ||
+        html.includes('xmlns="http://www.w3.org/1999/xhtml"');
+
+      // 保存XML聲明（如果存在）
+      const xmlDeclaration = isXHTML
+        ? html.match(/<\?xml[^>]*\?>/)?.[0] || ''
+        : '';
+
+      // 使用cheerio解析HTML，對XHTML使用XML模式
       const $ = cheerio.load(html, {
-        xmlMode: false,
+        xmlMode: isXHTML,
       });
 
       // 記錄原始字符數
@@ -153,7 +163,12 @@ export class ChineseConverter {
       await this.convertTextNodes($, $.root());
 
       // 獲取轉換後的HTML
-      const convertedHtml = $.html();
+      let convertedHtml = $.html();
+
+      // 如果原始檔案有XML聲明，確保在輸出中保留
+      if (xmlDeclaration && !convertedHtml.startsWith('<?xml')) {
+        convertedHtml = xmlDeclaration + '\n' + convertedHtml;
+      }
 
       // 計算轉換統計
       const convertedTextContent = this.extractTextContent(

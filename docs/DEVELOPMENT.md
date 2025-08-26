@@ -119,7 +119,13 @@ npm test
 4. **Build and test locally**:
 ```bash
 npm run build
+chmod +x dist/cli/index.js
 ./dist/cli/index.js --help
+
+# 或測試全域安裝
+npm pack
+npm install -g ./epub-chinese-converter-*.tgz
+epub-convert --help
 ```
 
 5. **Commit your changes**:

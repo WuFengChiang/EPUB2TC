@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2025-01-25
+
+### Fixed
+- **重要修復**: 修復二進位檔案（圖片、音訊、影片等）被損壞的問題
+- 修復EPUB解析過程中錯誤地將二進位檔案當作文字處理的問題
+- 確保所有圖片檔案在轉換後保持完整性和正確的檔案格式
+
+### Added
+- 新增 `getFileBufferFromZip` 方法，正確處理二進位檔案
+- 新增二進位檔案類型檢測，根據副檔名自動選擇正確的讀取方式
+- 新增二進位檔案完整性測試套件
+
+### Improved
+- 改善檔案處理邏輯，區分文字檔案和二進位檔案
+- 增強檔案類型識別，支援更多二進位檔案格式
+
+## [1.0.1] - 2025-01-25
+
+### Fixed
+- 修復轉換後封面圖和其他圖片檔案遺失的問題
+- 改善檔案路徑匹配邏輯，支援更複雜的EPUB結構
+- 增強EPUB重建過程中的檔案完整性檢查
+
+### Added
+- 新增EPUB檔案完整性驗證腳本 (`scripts/verify-epub.js`)
+- 增強的檔案處理日誌，更好地追蹤圖片檔案處理狀態
+- 改善的封面圖識別邏輯
+
+### Improved
+- 優化檔案重建順序，優先處理封面圖等重要檔案
+- 增強錯誤報告，提供更詳細的檔案處理資訊
+
+## [1.0.0] - 2025-01-25
+
 ### Added
 - Initial release of EPUB Chinese Converter
 - CLI interface for converting Simplified Chinese EPUB files to Traditional Chinese
