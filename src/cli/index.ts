@@ -16,6 +16,7 @@ import {
   isVersionCommand,
 } from './commands.js';
 import { EPUBProcessor } from '../core/epub-processor.js';
+import { BatchProcessor } from '../core/batch-processor.js';
 import { Logger, LogLevel } from '../utils/logger.js';
 import { ProgressTracker } from '../utils/progress.js';
 import { ProcessingOptions } from '../models/cli-options.js';
@@ -31,6 +32,7 @@ import {
 class EPUBConverterCLI {
   private logger: Logger;
   private processor: EPUBProcessor;
+  private batchProcessor: BatchProcessor;
   private progressTracker: ProgressTracker;
   private formatter: CLIFormatter;
 
@@ -43,6 +45,7 @@ class EPUBConverterCLI {
       logToFile: false,
     });
     this.processor = new EPUBProcessor();
+    this.batchProcessor = new BatchProcessor();
     this.progressTracker = new ProgressTracker();
     this.formatter = createDefaultFormatter();
   }
@@ -133,115 +136,198 @@ class EPUBConverterCLI {
     this.logger.info('開始EPUB轉換處理');
     this.logger.debug(`處理選項: ${JSON.stringify(options, null, 2)}`);
 
-    const results: ConversionResult[] = [];
-    const startTime = Date.now();
+    try {
+      // 判斷是否使用批次處理
+      if (options.inputPaths.length > 1 || options.batch) {
+        // 使用批次處理器
+        await this.executeBatchConversion(options);
+      } else {
+        // 單檔案處理
+        await this.executeSingleFileConversion(options);
+      }
+    } catch (error) {
+      if (!options.silent) {
+        this.progressTracker.stopAll();
+        this.batchProcessor.stop();
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * 執行批次轉換
+   */
+  private async executeBatchConversion(
+    options: ProcessingOptions
+  ): Promise<void> {
+    this.logger.info(`開始批次處理 ${options.inputPaths.length} 個輸入項目`);
+
+    // 配置批次處理選項
+    const batchOptions: {
+      overwrite: boolean;
+      verbose: boolean;
+      concurrency: number;
+      continueOnError: boolean;
+      suffix: string;
+      outputDir?: string;
+    } = {
+      overwrite: options.overwrite,
+      verbose: options.verbose,
+      concurrency: options.maxConcurrency,
+      continueOnError: true,
+      suffix: '_tc',
+    };
+
+    // 只有在指定了輸出目錄時才設定
+    if (options.outputPath && options.outputPath.endsWith('/')) {
+      batchOptions.outputDir = options.outputPath;
+    }
+
+    // 執行批次處理
+    const batchResult = await this.batchProcessor.processBatch(
+      options.inputPaths,
+      batchOptions
+    );
+
+    // 顯示結果
+    if (!options.silent) {
+      if (options.outputFormat === 'json') {
+        console.log(
+          JSON.stringify(
+            {
+              summary: {
+                totalFiles: batchResult.totalFiles,
+                successfulFiles: batchResult.successfulFiles,
+                failedFiles: batchResult.failedFiles,
+                skippedFiles: batchResult.skippedFiles,
+                totalProcessingTime: batchResult.summary.totalProcessingTime,
+                totalCharactersConverted:
+                  batchResult.summary.totalCharactersConverted,
+                averageConversionRate:
+                  batchResult.summary.averageConversionRate,
+                processingSpeed: batchResult.summary.processingSpeed,
+              },
+              results: batchResult.results.map(r => ({
+                inputPath: r.inputPath,
+                outputPath: r.outputPath,
+                success: r.success,
+                stats: r.stats,
+                errorCount: r.errors.length,
+                warningCount: r.warnings.length,
+              })),
+            },
+            null,
+            2
+          )
+        );
+      } else {
+        console.log(
+          '\n' + this.batchProcessor.getBatchSummaryReport(batchResult)
+        );
+      }
+    }
+
+    // 如果有失敗的檔案，以非零狀態碼退出
+    if (batchResult.failedFiles > 0) {
+      exit(1);
+    }
+  }
+
+  /**
+   * 執行單檔案轉換
+   */
+  private async executeSingleFileConversion(
+    options: ProcessingOptions
+  ): Promise<void> {
+    const inputPath = options.inputPaths[0];
+    if (!inputPath) {
+      this.logger.error('未指定輸入檔案');
+      exit(1);
+    }
+
+    // 驗證輸入檔案
+    const validatedInputs = await this.validateInputFiles([inputPath]);
+    if (validatedInputs.length === 0) {
+      this.logger.error('沒有找到有效的輸入檔案');
+      exit(1);
+    }
+
+    const validatedInput = validatedInputs[0]!;
+    const outputPath = this.determineOutputPath(validatedInput, options);
+
+    // 初始化進度追蹤
+    if (!options.silent) {
+      this.progressTracker.initSingleFileProgress(validatedInput, 100);
+    }
 
     try {
-      // 驗證輸入檔案
-      const validatedInputs = await this.validateInputFiles(options.inputPaths);
-
-      if (validatedInputs.length === 0) {
-        this.logger.error('沒有找到有效的輸入檔案');
-        exit(1);
+      // 檢查輸出檔案是否存在
+      if (existsSync(outputPath) && !options.overwrite) {
+        const warningMsg = `輸出檔案已存在，跳過: ${outputPath}`;
+        console.log(this.formatter.formatWarning(warningMsg));
+        console.log(
+          this.formatter.formatInfo('使用 --overwrite 選項來覆蓋現有檔案')
+        );
+        return;
       }
 
-      // 初始化進度追蹤
+      // 使用格式化器顯示處理開始訊息
       if (!options.silent) {
-        if (validatedInputs.length === 1) {
-          // 單檔案處理
-          this.progressTracker.initSingleFileProgress(validatedInputs[0]!, 100);
-        } else {
-          // 批次處理
-          this.progressTracker.initBatchProgress(validatedInputs.length);
-        }
+        console.log(this.formatter.formatProcessingStart(validatedInput, 1, 1));
       }
 
-      // 處理檔案
-      for (let i = 0; i < validatedInputs.length; i++) {
-        const inputPath = validatedInputs[i]!;
-        const outputPath = this.determineOutputPath(inputPath, options);
-
-        // 使用格式化器顯示處理開始訊息
-        if (!options.silent) {
-          console.log(
-            this.formatter.formatProcessingStart(
-              inputPath,
-              i + 1,
-              validatedInputs.length
-            )
-          );
-        }
-
-        try {
-          // 檢查輸出檔案是否存在
-          if (existsSync(outputPath) && !options.overwrite) {
-            const warningMsg = `輸出檔案已存在，跳過: ${outputPath}`;
-            console.log(this.formatter.formatWarning(warningMsg));
-            console.log(
-              this.formatter.formatInfo('使用 --overwrite 選項來覆蓋現有檔案')
-            );
-            continue;
-          }
-
-          // 執行轉換
-          const result = await this.processor.processFile(
-            inputPath,
-            outputPath
-          );
-          results.push(result);
-
-          // 更新進度
-          if (!options.silent) {
-            if (validatedInputs.length === 1) {
-              this.progressTracker.completeSingleFileProgress('轉換完成');
-            } else {
-              this.progressTracker.updateBatchProgress(
-                i + 1,
-                `已完成 ${i + 1}/${validatedInputs.length} 個檔案`
-              );
-            }
-          }
-
-          // 使用格式化器顯示結果
-          if (!options.silent) {
-            console.log(
-              this.formatter.formatProcessingComplete(
-                outputPath,
-                result.success
-              )
-            );
-
-            if (result.success && options.verbose) {
-              console.log(
-                this.formatter.formatConversionStats(result.stats, true)
-              );
-            }
-          }
-
-          // 記錄詳細錯誤 (如果有)
-          if (!result.success) {
-            this.logConversionErrors(result);
-          }
-        } catch (error) {
-          this.logger.error(`處理檔案時發生錯誤: ${inputPath}`, error);
-          // 繼續處理其他檔案
-        }
-      }
+      // 執行轉換
+      const result = await this.processor.processFile(
+        validatedInput,
+        outputPath
+      );
 
       // 完成進度追蹤
       if (!options.silent) {
-        if (validatedInputs.length > 1) {
-          this.progressTracker.completeBatchProgress('批次處理完成');
+        this.progressTracker.completeSingleFileProgress('轉換完成');
+      }
+
+      // 顯示結果
+      if (!options.silent) {
+        if (options.outputFormat === 'json') {
+          console.log(
+            JSON.stringify(
+              {
+                inputPath: result.inputPath,
+                outputPath: result.outputPath,
+                success: result.success,
+                stats: result.stats,
+                errorCount: result.errors.length,
+                warningCount: result.warnings.length,
+              },
+              null,
+              2
+            )
+          );
+        } else {
+          console.log(
+            this.formatter.formatProcessingComplete(outputPath, result.success)
+          );
+
+          if (result.success && options.verbose) {
+            console.log(
+              this.formatter.formatConversionStats(result.stats, true)
+            );
+          }
         }
       }
 
-      // 顯示最終結果
-      await this.displayFinalResults(results, options, Date.now() - startTime);
+      // 記錄詳細錯誤 (如果有)
+      if (!result.success) {
+        this.logConversionErrors(result);
+        exit(1);
+      }
     } catch (error) {
       if (!options.silent) {
         this.progressTracker.stopAll();
       }
-      throw error;
+      this.logger.error(`處理檔案時發生錯誤: ${validatedInput}`, error);
+      exit(1);
     }
   }
 
@@ -320,47 +406,6 @@ class EPUBConverterCLI {
       result.warnings.forEach(warning => {
         this.logger.warn(`  ${warning}`);
       });
-    }
-  }
-
-  /**
-   * 顯示最終結果
-   */
-  private async displayFinalResults(
-    results: ConversionResult[],
-    options: ProcessingOptions,
-    totalTime: number
-  ): Promise<void> {
-    const successCount = results.filter(r => r.success).length;
-    const failCount = results.length - successCount;
-
-    if (options.outputFormat === 'json') {
-      // 輸出JSON格式結果
-      const jsonResult = {
-        summary: {
-          totalFiles: results.length,
-          successfulFiles: successCount,
-          failedFiles: failCount,
-          totalProcessingTime: totalTime,
-        },
-        results: results.map(r => ({
-          inputPath: r.inputPath,
-          outputPath: r.outputPath,
-          success: r.success,
-          stats: r.stats,
-          errorCount: r.errors.length,
-          warningCount: r.warnings.length,
-        })),
-      };
-      console.log(JSON.stringify(jsonResult, null, 2));
-    } else {
-      // 使用格式化器顯示文字格式結果
-      console.log('\n' + this.formatter.formatBatchSummary(results, totalTime));
-    }
-
-    // 如果有失敗的檔案，以非零狀態碼退出
-    if (failCount > 0) {
-      exit(1);
     }
   }
 

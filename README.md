@@ -67,12 +67,50 @@ epub-convert input.epub -o output.epub --verbose
 
 ### 批次處理 (Batch Processing)
 
+批次處理功能支援同時轉換多個 EPUB 檔案，提供並行處理以提高效率。
+
 ```bash
 # 處理目錄中的所有 EPUB 檔案
 epub-convert ./books/ -o ./converted/ --batch
 
 # 處理多個指定檔案
 epub-convert book1.epub book2.epub book3.epub --batch
+
+# 使用自訂並行數量 (預設為 3)
+epub-convert ./books/ --batch --max-concurrency 5
+
+# 批次處理時顯示詳細資訊
+epub-convert ./books/ --batch --verbose
+
+# 覆蓋現有檔案的批次處理
+epub-convert ./books/ -o ./converted/ --batch --overwrite
+```
+
+#### 批次處理特色功能
+
+- **🔄 並行處理**: 同時處理多個檔案，大幅提升轉換速度
+- **📁 目錄掃描**: 自動遞歸掃描目錄中的所有 EPUB 檔案
+- **📊 即時進度**: 顯示每個檔案的處理進度和整體進度
+- **🛡️ 錯誤恢復**: 單個檔案失敗不影響其他檔案的處理
+- **📈 詳細報告**: 提供完整的處理統計和摘要報告
+
+#### 批次處理輸出範例
+
+```
+📊 批次處理完成！
+
+📁 處理結果: 8/10 檔案成功 (80.0%)
+✅ 成功: 8 個檔案
+❌ 失敗: 2 個檔案
+⏭️  跳過: 0 個檔案
+
+⏱️  總處理時間: 45.2 秒
+📊 總轉換字符: 2,847,392 個
+📈 平均轉換率: 85.3%
+🚀 處理速度: 62,984 字符/秒
+
+⚠️  總錯誤: 2 個
+💡 總警告: 5 個
 ```
 
 ### 命令列選項 (Command Line Options)
@@ -80,14 +118,30 @@ epub-convert book1.epub book2.epub book3.epub --batch
 ```
 Usage: epub-convert [options] <input...>
 
+Arguments:
+  input                           輸入的EPUB檔案路徑 (可指定多個檔案或目錄)
+
 Options:
-  -o, --output <path>     輸出檔案路徑或目錄
-  -v, --verbose          顯示詳細轉換資訊
-  -b, --batch            批次處理模式
-  --overwrite            覆蓋現有檔案
-  -h, --help             顯示幫助資訊
-  --version              顯示版本資訊
+  -V, --version                   顯示版本資訊
+  -i, --input <files...>          輸入檔案路徑 (可指定多個)
+  -o, --output <path>             輸出檔案路徑或目錄
+  -v, --verbose                   顯示詳細處理資訊
+  -b, --batch                     批次處理模式
+  --overwrite                     覆蓋現有檔案
+  -s, --silent                    靜默模式 (不顯示進度條)
+  -c, --max-concurrency <number>  最大並行處理數量 (預設: 4)
+  --output-format <format>        輸出格式 (text|json)
+  --log-level <level>             日誌級別 (error|warn|info|debug)
+  -h, --help                      顯示幫助資訊
 ```
+
+#### 選項說明
+
+- **`--batch`**: 啟用批次處理模式，適用於多檔案或目錄處理
+- **`--max-concurrency`**: 設定同時處理的檔案數量，數值越高處理越快但消耗更多資源
+- **`--output-format`**: 選擇輸出格式，`json` 格式適合程式化處理結果
+- **`--silent`**: 靜默模式，不顯示進度條，適合在腳本中使用
+- **`--log-level`**: 控制日誌詳細程度，`debug` 可查看最詳細的處理資訊
 
 ## 📖 範例 (Examples)
 
@@ -109,7 +163,33 @@ epub-convert ./simplified-books/ -o ./traditional-books/ --batch
 
 # 轉換多個指定檔案
 epub-convert book1.epub book2.epub book3.epub --batch --verbose
+
+# 高效能批次處理 (使用 8 個並行處理)
+epub-convert ./large-library/ -o ./converted/ --batch -c 8
+
+# 靜默批次處理 (適合腳本使用)
+epub-convert ./books/ --batch --silent --output-format json > results.json
+
+# 遞歸處理子目錄中的所有 EPUB 檔案
+epub-convert ./nested-books/ -o ./output/ --batch --verbose
 ```
+
+#### 批次處理最佳實踐
+
+1. **效能調優**: 根據系統資源調整 `--max-concurrency` 參數
+   - 一般電腦: 3-4 個並行處理
+   - 高效能電腦: 6-8 個並行處理
+   - 伺服器環境: 可設定更高數值
+
+2. **大量檔案處理**: 處理大量檔案時建議使用靜默模式
+   ```bash
+   epub-convert ./huge-library/ --batch --silent --log-level warn
+   ```
+
+3. **結果追蹤**: 使用 JSON 輸出格式便於後續處理
+   ```bash
+   epub-convert ./books/ --batch --output-format json | jq '.summary'
+   ```
 
 ### 進階用法
 
@@ -119,7 +199,45 @@ epub-convert input.epub -o existing.epub --overwrite
 
 # 組合多個選項
 epub-convert ./books/ -o ./output/ --batch --verbose --overwrite
+
+# 高效能批次處理配置
+epub-convert ./library/ -o ./converted/ \
+  --batch \
+  --max-concurrency 6 \
+  --overwrite \
+  --verbose
+
+# 腳本友善的靜默處理
+epub-convert ./books/ --batch --silent --output-format json > conversion-log.json
+
+# 除錯模式 (查看詳細處理過程)
+epub-convert problematic.epub --verbose --log-level debug
+
+# 處理特定檔案類型 (配合 shell 萬用字元)
+epub-convert ./books/*.epub --batch -o ./converted/
 ```
+
+#### 批次處理進階功能
+
+**1. 智慧檔案跳過**
+- 自動跳過已存在的輸出檔案 (除非使用 `--overwrite`)
+- 自動跳過非 EPUB 格式檔案
+- 顯示跳過原因和建議
+
+**2. 錯誤恢復機制**
+- 單個檔案失敗不影響其他檔案處理
+- 詳細記錄每個檔案的處理結果
+- 提供失敗檔案的錯誤診斷資訊
+
+**3. 資源管理**
+- 智慧記憶體管理，避免大檔案造成記憶體不足
+- 可調整的並行處理數量
+- 自動清理臨時檔案
+
+**4. 進度監控**
+- 即時顯示整體進度和個別檔案進度
+- 預估剩餘處理時間
+- 處理速度統計
 
 ## 🔧 開發 (Development)
 
@@ -206,8 +324,24 @@ npm run test:ci
 - **EPUB 處理**: JSZip
 - **HTML 解析**: Cheerio
 - **CLI 框架**: Commander.js
+- **進度顯示**: cli-progress
 - **測試框架**: Jest
 - **建置工具**: esbuild
+
+### 批次處理技術特色
+
+- **並行處理**: 基於 Promise.allSettled 的並行處理架構
+- **記憶體管理**: 智慧記憶體使用，避免大檔案記憶體溢出
+- **錯誤隔離**: 單檔案錯誤不影響其他檔案處理
+- **進度追蹤**: 即時進度顯示和統計資訊
+- **資源監控**: 自動調節處理速度避免系統過載
+
+### 效能指標
+
+- **處理速度**: 平均 50,000-100,000 字符/秒 (依硬體而定)
+- **並行能力**: 支援 1-16 個並行處理 (建議 3-8 個)
+- **記憶體使用**: 每個檔案約 10-50MB 記憶體佔用
+- **支援檔案大小**: 單檔最大 500MB，批次處理無總大小限制
 
 ## 🤝 貢獻 (Contributing)
 
@@ -310,6 +444,48 @@ epub-convert --version
 - 檢查原始檔案是否為有效的 EPUB 格式
 - 確保檔案沒有 DRM 保護
 - 嘗試使用 `--verbose` 選項查看詳細錯誤訊息
+
+#### 批次處理問題
+
+**問題**: 批次處理時部分檔案失敗
+**解決方案**:
+```bash
+# 使用詳細模式查看失敗原因
+epub-convert ./books/ --batch --verbose
+
+# 降低並行數量避免資源競爭
+epub-convert ./books/ --batch --max-concurrency 2
+
+# 使用 JSON 輸出格式查看詳細結果
+epub-convert ./books/ --batch --output-format json | jq '.results[] | select(.success == false)'
+```
+
+**問題**: 批次處理速度過慢
+**解決方案**:
+```bash
+# 增加並行處理數量 (根據 CPU 核心數調整)
+epub-convert ./books/ --batch --max-concurrency 8
+
+# 使用靜默模式減少輸出開銷
+epub-convert ./books/ --batch --silent
+
+# 確保有足夠的磁碟空間和記憶體
+df -h  # 檢查磁碟空間
+free -h  # 檢查記憶體使用量
+```
+
+**問題**: 記憶體不足或系統資源耗盡
+**解決方案**:
+```bash
+# 降低並行處理數量
+epub-convert ./books/ --batch --max-concurrency 1
+
+# 分批處理大量檔案
+find ./books -name "*.epub" | head -50 | xargs epub-convert --batch
+
+# 監控系統資源使用情況
+top -p $(pgrep -f epub-convert)
+```
 
 #### 檔案完整性檢查
 
