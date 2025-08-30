@@ -47,15 +47,15 @@
     "cli"
   ],
   "author": "EPUB Chinese Converter Team",
-  "license": "MIT",
+  "license": "GPL-3.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wuufone/epub-chinese-converter.git"
+    "url": "https://github.com/WuFengChiang/EPUB2TC.git"
   },
   "bugs": {
-    "url": "https://github.com/wuufone/epub-chinese-converter/issues"
+    "url": "https://github.com/WuFengChiang/EPUB2TC/issues"
   },
-  "homepage": "https://github.com/wuufone/epub-chinese-converter#readme",
+  "homepage": "https://github.com/WuFengChiang/EPUB2TC#readme",
   "files": [
     "dist/**/*",
     "README.md",
