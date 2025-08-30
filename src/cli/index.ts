@@ -25,6 +25,7 @@ import {
   CLIFormatter,
   createDefaultFormatter,
 } from '../utils/cli-formatter.js';
+import { createChineseConverter } from '../core/converter';
 
 /**
  * CLI應用程式類別
@@ -253,7 +254,7 @@ class EPUBConverterCLI {
     }
 
     const validatedInput = validatedInputs[0]!;
-    const outputPath = this.determineOutputPath(validatedInput, options);
+    const outputPath = await this.determineOutputPath(validatedInput, options);
 
     // 初始化進度追蹤
     if (!options.silent) {
@@ -359,10 +360,10 @@ class EPUBConverterCLI {
   /**
    * 確定輸出路徑
    */
-  private determineOutputPath(
+  private async determineOutputPath(
     inputPath: string,
     options: ProcessingOptions
-  ): string {
+  ): Promise<string> {
     if (
       options.inputPaths.length === 1 &&
       options.outputPath &&
@@ -376,7 +377,21 @@ class EPUBConverterCLI {
     const inputDir = dirname(inputPath);
     const inputName = inputPath.substring(inputPath.lastIndexOf('/') + 1);
     const nameWithoutExt = inputName.replace(/\.epub$/i, '');
-    const outputName = `${nameWithoutExt}_tc.epub`;
+
+    // 將檔案名稱轉換為繁體中文
+    let convertedName = nameWithoutExt;
+    try {
+      const converter = createChineseConverter();
+      const conversionResult = await converter.convertText(nameWithoutExt);
+      convertedName = conversionResult.convertedText;
+    } catch (error) {
+      // 如果轉換失敗，使用原始檔案名稱
+      this.logger.warn(
+        `檔案名稱轉換失敗，使用原始名稱: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+
+    const outputName = `${convertedName}_tc.epub`;
 
     if (options.outputPath && options.outputPath.endsWith('/')) {
       // 指定了輸出目錄

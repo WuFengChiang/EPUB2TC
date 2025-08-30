@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import { resolve, dirname, basename, extname, isAbsolute, join } from 'path';
 import { access, constants } from 'fs';
 import { promisify } from 'util';
+import { createChineseConverter } from '../core/converter';
 
 const accessAsync = promisify(access);
 
@@ -96,11 +97,11 @@ export class FileUtils {
   /**
    * Generate output file path with suffix if not specified
    */
-  static generateOutputPath(
+  static async generateOutputPath(
     inputPath: string,
     outputPath?: string,
     suffix: string = '_tc'
-  ): string {
+  ): Promise<string> {
     if (outputPath) {
       return this.resolvePath(outputPath);
     }
@@ -110,7 +111,20 @@ export class FileUtils {
     const name = basename(resolvedInput, extname(resolvedInput));
     const ext = extname(resolvedInput);
 
-    return join(dir, `${name}${suffix}${ext}`);
+    // 將檔案名稱轉換為繁體中文
+    let convertedName = name;
+    try {
+      const converter = createChineseConverter();
+      const conversionResult = await converter.convertText(name);
+      convertedName = conversionResult.convertedText;
+    } catch (error) {
+      // 如果轉換失敗，使用原始檔案名稱
+      console.warn(
+        `檔案名稱轉換失敗，使用原始名稱: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+
+    return join(dir, `${convertedName}${suffix}${ext}`);
   }
 
   /**
@@ -198,7 +212,10 @@ export class FileUtils {
     inputPath: string,
     outputPath?: string
   ): Promise<string> {
-    const finalOutputPath = this.generateOutputPath(inputPath, outputPath);
+    const finalOutputPath = await this.generateOutputPath(
+      inputPath,
+      outputPath
+    );
     const outputDir = dirname(finalOutputPath);
 
     await this.ensureDirectory(outputDir);

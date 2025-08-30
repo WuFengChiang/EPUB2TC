@@ -7,10 +7,11 @@
     "epub-convert": "dist/cli/index.js"
   },
   "scripts": {
-    "build": "npm run clean && npm run build:tsc && npm run build:bundle",
+    "build": "npm run clean && npm run build:tsc && npm run build:bundle && npm run build:chmod",
     "build:tsc": "tsc",
     "build:bundle": "esbuild src/cli/index.ts --bundle --platform=node --target=node18 --outfile=dist/cli/index.js --external:fsevents --minify --sourcemap",
-    "build:dev": "npm run clean && tsc && esbuild src/cli/index.ts --bundle --platform=node --target=node18 --outfile=dist/cli/index.js --external:fsevents --sourcemap",
+    "build:chmod": "chmod +x dist/cli/index.js",
+    "build:dev": "npm run clean && tsc && esbuild src/cli/index.ts --bundle --platform=node --target=node18 --outfile=dist/cli/index.js --external:fsevents --sourcemap && chmod +x dist/cli/index.js",
     "clean": "rm -rf dist",
     "dev": "ts-node src/cli/index.ts",
     "start": "node dist/cli/index.js",
@@ -49,12 +50,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-org/epub-chinese-converter.git"
+    "url": "https://github.com/wuufone/epub-chinese-converter.git"
   },
   "bugs": {
-    "url": "https://github.com/your-org/epub-chinese-converter/issues"
+    "url": "https://github.com/wuufone/epub-chinese-converter/issues"
   },
-  "homepage": "https://github.com/your-org/epub-chinese-converter#readme",
+  "homepage": "https://github.com/wuufone/epub-chinese-converter#readme",
   "files": [
     "dist/**/*",
     "README.md",

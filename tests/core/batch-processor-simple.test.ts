@@ -26,7 +26,7 @@ jest.mock('../../src/utils/file-utils', () => ({
         warnings: [],
       })
     ),
-    generateOutputPath: jest.fn((input: string) =>
+    generateOutputPath: jest.fn(async (input: string) =>
       input.replace('.epub', '_tc.epub')
     ),
     fileExists: jest.fn(() => Promise.resolve(false)),

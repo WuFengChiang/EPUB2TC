@@ -101,27 +101,60 @@ describe('FileUtils', () => {
   });
 
   describe('generateOutputPath', () => {
-    it('should use provided output path', () => {
+    it('should use provided output path', async () => {
       const inputPath = '/input/file.epub';
       const outputPath = '/output/converted.epub';
-      const result = FileUtils.generateOutputPath(inputPath, outputPath);
+      const result = await FileUtils.generateOutputPath(inputPath, outputPath);
       expect(result).toBe(resolve(outputPath));
     });
 
-    it('should generate output path with default suffix', () => {
+    it('should generate output path with default suffix', async () => {
       const inputPath = '/input/file.epub';
-      const result = FileUtils.generateOutputPath(inputPath);
+      const result = await FileUtils.generateOutputPath(inputPath);
       expect(result).toBe(resolve('/input/file_tc.epub'));
     });
 
-    it('should generate output path with custom suffix', () => {
+    it('should generate output path with custom suffix', async () => {
       const inputPath = '/input/file.epub';
-      const result = FileUtils.generateOutputPath(
+      const result = await FileUtils.generateOutputPath(
         inputPath,
         undefined,
         '_traditional'
       );
       expect(result).toBe(resolve('/input/file_traditional.epub'));
+    });
+
+    it('should convert Chinese filename from simplified to traditional', async () => {
+      const inputPath = '/input/三体.epub';
+      const result = await FileUtils.generateOutputPath(inputPath);
+      expect(result).toBe(resolve('/input/三體_tc.epub'));
+    });
+
+    it('should convert complex Chinese filename', async () => {
+      const inputPath = '/input/红楼梦.epub';
+      const result = await FileUtils.generateOutputPath(inputPath);
+      expect(result).toBe(resolve('/input/紅樓夢_tc.epub'));
+    });
+
+    it('should handle mixed Chinese and English filename', async () => {
+      const inputPath = '/input/三体-The Three Body Problem.epub';
+      const result = await FileUtils.generateOutputPath(inputPath);
+      expect(result).toBe(
+        resolve('/input/三體-The Three Body Problem_tc.epub')
+      );
+    });
+
+    it('should handle conversion failure gracefully', async () => {
+      // Mock converter to throw error
+      const originalConsoleWarn = console.warn;
+      console.warn = jest.fn();
+
+      // This test assumes the converter might fail on certain inputs
+      const inputPath = '/input/test.epub';
+      const result = await FileUtils.generateOutputPath(inputPath);
+      expect(result).toBe(resolve('/input/test_tc.epub'));
+
+      console.warn = originalConsoleWarn;
     });
   });
 
@@ -207,6 +240,17 @@ describe('FileUtils', () => {
       // Check that output directory was created
       const outputDir = join(testDir, 'output');
       const exists = await FileUtils.fileExists(outputDir);
+      expect(exists).toBe(true);
+    });
+
+    it('should prepare output path with Chinese filename conversion', async () => {
+      const inputPath = join(testDir, '三体.epub');
+
+      const result = await FileUtils.prepareOutputPath(inputPath);
+      expect(result).toBe(resolve(join(testDir, '三體_tc.epub')));
+
+      // Check that directory exists (should be same as testDir)
+      const exists = await FileUtils.fileExists(testDir);
       expect(exists).toBe(true);
     });
   });

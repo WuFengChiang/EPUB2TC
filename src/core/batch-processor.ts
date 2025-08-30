@@ -15,6 +15,7 @@ import {
   ConversionResult,
   createConversionError,
 } from '../models/conversion';
+import { createChineseConverter } from './converter';
 
 const logger = new Logger();
 
@@ -382,7 +383,21 @@ export class BatchProcessor {
       const filename = path.basename(inputPath);
       const nameWithoutExt = FileUtils.getFileNameWithoutExtension(filename);
       const ext = FileUtils.getFileExtension(filename);
-      const outputFilename = `${nameWithoutExt}${options.suffix}${ext}`;
+
+      // 將檔案名稱轉換為繁體中文
+      let convertedName = nameWithoutExt;
+      try {
+        const converter = createChineseConverter();
+        const conversionResult = await converter.convertText(nameWithoutExt);
+        convertedName = conversionResult.convertedText;
+      } catch (error) {
+        // 如果轉換失敗，使用原始檔案名稱
+        logger.warn(
+          `檔案名稱轉換失敗，使用原始名稱: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+
+      const outputFilename = `${convertedName}${options.suffix}${ext}`;
 
       outputPath = path.join(options.outputDir, outputFilename);
 
@@ -390,7 +405,7 @@ export class BatchProcessor {
       await FileUtils.ensureDirectory(options.outputDir);
     } else {
       // 使用預設的輸出路徑生成邏輯
-      outputPath = FileUtils.generateOutputPath(
+      outputPath = await FileUtils.generateOutputPath(
         inputPath,
         undefined,
         options.suffix

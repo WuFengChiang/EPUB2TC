@@ -74,8 +74,8 @@ describe('BatchProcessor', () => {
   });
 
   describe('processBatch', () => {
-    let statSpy: jest.SpyInstance;
-    let readdirSpy: jest.SpyInstance;
+    let statSpy: any;
+    let readdirSpy: any;
 
     beforeEach(() => {
       // Mock file system operations
@@ -103,7 +103,7 @@ describe('BatchProcessor', () => {
         errors: [],
         warnings: [],
       });
-      mockFileUtils.generateOutputPath.mockImplementation(input =>
+      mockFileUtils.generateOutputPath.mockImplementation(async input =>
         input.replace('.epub', '_tc.epub')
       );
       mockFileUtils.fileExists.mockResolvedValue(false);
@@ -253,7 +253,7 @@ describe('BatchProcessor', () => {
       const outputDir = '/custom/output';
       const expectedOutput = path.join(outputDir, 'test_tc.epub');
 
-      mockFileUtils.generateOutputPath.mockReturnValue(expectedOutput);
+      mockFileUtils.generateOutputPath.mockResolvedValue(expectedOutput);
       mockFileUtils.ensureDirectory.mockResolvedValue();
 
       const mockResult: ConversionResult = {
@@ -290,7 +290,7 @@ describe('BatchProcessor', () => {
   });
 
   describe('directory scanning', () => {
-    let statSpy: jest.SpyInstance;
+    let statSpy: any;
 
     beforeEach(() => {
       statSpy = jest.spyOn(fs, 'stat').mockImplementation(async filePath => {

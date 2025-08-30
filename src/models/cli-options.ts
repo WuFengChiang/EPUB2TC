@@ -219,22 +219,11 @@ export function validateAndProcessCLIOptions(
   // 驗證輸出路徑
   let outputPath = options.output;
   if (!outputPath) {
-    if (inputPaths.length === 1) {
-      // 單檔案處理：自動生成輸出檔案名稱
-      const inputPath = inputPaths[0]!;
-      const lastDotIndex = inputPath.lastIndexOf('.');
-      if (lastDotIndex > 0) {
-        outputPath =
-          inputPath.substring(0, lastDotIndex) +
-          '_tc' +
-          inputPath.substring(lastDotIndex);
-      } else {
-        outputPath = inputPath + '_tc';
-      }
-    } else {
+    if (inputPaths.length > 1) {
       // 多檔案處理：使用當前目錄
       outputPath = './';
     }
+    // 單檔案處理：讓 CLI 的 determineOutputPath 方法來處理檔案名稱轉換
   }
 
   // 如果有錯誤，返回驗證失敗
@@ -245,7 +234,7 @@ export function validateAndProcessCLIOptions(
   // 建立處理選項
   const processedOptions: ProcessingOptions = {
     inputPaths,
-    outputPath,
+    outputPath: outputPath || '',
     verbose: options.verbose ?? DEFAULT_CLI_OPTIONS.verbose!,
     batch: options.batch ?? DEFAULT_CLI_OPTIONS.batch!,
     overwrite: options.overwrite ?? DEFAULT_CLI_OPTIONS.overwrite!,

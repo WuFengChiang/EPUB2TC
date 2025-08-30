@@ -21,6 +21,7 @@ A command-line tool for converting Simplified Chinese EPUB files to Traditional 
 ## ✨ 特色功能 (Features)
 
 - 🔄 **準確轉換**: 使用 OpenCC 進行高品質的簡繁轉換
+- 📝 **智慧檔名**: 自動將輸出檔案名稱轉換為繁體中文
 - 📚 **保持格式**: 完整保留 EPUB 結構、樣式和元數據
 - ⚡ **批次處理**: 支援多檔案和目錄批次轉換
 - 📊 **進度顯示**: 即時顯示轉換進度和統計資訊
@@ -58,8 +59,9 @@ npx epub-chinese-converter input.epub -o output.epub
 # 轉換單一檔案
 epub-convert input.epub -o output.epub
 
-# 使用預設輸出檔名 (會自動加上 _tc 後綴)
-epub-convert input.epub
+# 使用預設輸出檔名 (檔案名稱會自動轉換為繁體中文並加上 _tc 後綴)
+epub-convert 三体.epub
+# 輸出：三體_tc.epub
 
 # 詳細模式
 epub-convert input.epub -o output.epub --verbose
@@ -149,10 +151,14 @@ Options:
 
 ```bash
 # 基本轉換
-epub-convert "三體.epub" -o "三體_繁體.epub"
+epub-convert "三体.epub" -o "三體_繁體.epub"
+
+# 使用自動檔名轉換 (檔案名稱會自動轉換為繁體中文)
+epub-convert "三体.epub"
+# 輸出：三體_tc.epub
 
 # 詳細模式查看轉換統計
-epub-convert "三體.epub" --verbose
+epub-convert "三体.epub" --verbose
 ```
 
 ### 批次轉換
